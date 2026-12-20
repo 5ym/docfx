@@ -16,6 +16,10 @@ const docs = {
   'en.html': hit('en.html', 'Introduction', 'This process runs the installer, Console.WriteLine(logs)'),
   'ru.html': hit('ru.html', 'Привет', 'Здравствуйте'),
   'ja.html': hit('ja.html', 'はじめてのガイド', 'docfx のインストール'),
+  'ja-tv.html': hit('ja-tv.html', '番組表', '録画中の番組は、B-CASカードで視聴します。'),
+  'ja-rec.html': hit('ja-rec.html', '録画の設定', 'サーバーでencodingsします。'),
+  'zh.html': hit('zh.html', '搜索功能', '在文档中搜索关键字'),
+  'ko.html': hit('ko.html', '검색 기능', '문서를 검색합니다'),
 }
 
 const refs = (index: lunr.Index, query: string) => index.search(query).map(result => result.ref).sort()
@@ -75,8 +79,8 @@ test('the default pipeline indexes the words of languages without a language pac
   assert.deepStrictEqual(refs(index, '+نصب'), ['fa.html'])
   assert.deepStrictEqual(refs(index, '+Привет'), ['ru.html'])
 
-  // Text that is not separated by spaces is indexed by its whitespace separated parts
-  assert.deepStrictEqual(refs(index, '+のインストール'), ['ja.html'])
+  // Text that is not separated by spaces is found by its parts
+  assert.deepStrictEqual(refs(index, lunrQuery('インストール')), ['ja.html'])
 
   // The words of a Persian text that are joined by a zero-width non-joiner are found by their parts
   assert.deepStrictEqual(refs(index, '+نویسی'), ['fa.html'])
@@ -107,4 +111,39 @@ test('an index can be saved and loaded again', () => {
   // The words of a query are cleaned like the indexed words
   assert.deepStrictEqual(refs(loaded, lunrQuery('برنامه‌نویسی')), ['fa.html'])
   assert.deepStrictEqual(refs(loaded, lunrQuery('installer,')), ['en.html'])
+})
+
+test('a CJK word is found wherever it appears in a text without spaces', () => {
+  const index = createIndex(docs)
+
+  assert.deepStrictEqual(refs(index, lunrQuery('録画')), ['ja-rec.html', 'ja-tv.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('番組')), ['ja-tv.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('番組表')), ['ja-tv.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('カード')), ['ja-tv.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('B-CAS')), ['ja-tv.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('関键字')), [])
+  assert.deepStrictEqual(refs(index, lunrQuery('关键字')), ['zh.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('搜索')), ['zh.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('검색')), ['ko.html'])
+
+  // Every pair of letters of the query must be found, in any order
+  assert.deepStrictEqual(refs(index, lunrQuery('録画設定')), [])
+  assert.deepStrictEqual(refs(index, lunrQuery('録画 設定')), ['ja-rec.html'])
+
+  // A single letter is found wherever it appears in a run, also as its last letter
+  assert.deepStrictEqual(refs(index, lunrQuery('表')), ['ja-tv.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('定')), ['ja-rec.html'])
+
+  // English words next to CJK letters are stemmed like the other English words
+  assert.deepStrictEqual(refs(index, lunrQuery('encoding')), ['ja-rec.html'])
+})
+
+test('the pairs of letters of a CJK word are found in a saved index', () => {
+  const index = createIndex(docs)
+  const loaded = lunr.Index.load(JSON.parse(JSON.stringify(index.toJSON())))
+
+  assert.deepStrictEqual(refs(loaded, lunrQuery('番組表')), ['ja-tv.html'])
+
+  // The search pipeline splits a CJK word of a query that is not built by lunrQuery
+  assert.deepStrictEqual(refs(loaded, '+視聴'), ['ja-tv.html'])
 })

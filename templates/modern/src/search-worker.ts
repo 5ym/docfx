@@ -11,9 +11,10 @@ import { loadLanguages } from './search-languages'
 
 /**
  * Indexes that were built before this version are not reused: e.g. older versions of docfx
- * did not index words in languages other than English.
+ * did not index words in languages other than English, nor the pairs of letters of
+ * Chinese, Japanese and Korean words.
  */
-const indexVersion = 2
+const indexVersion = 3
 
 let search: (q: string) => SearchHit[]
 

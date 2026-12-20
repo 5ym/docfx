@@ -3,7 +3,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert'
-import { lunrQuery, separator, words } from './search-words'
+import { bigrams, lunrQuery, separator, splitCjk, words } from './search-words'
 
 test('words are separated by whitespace and punctuation', () => {
   assert.deepStrictEqual(words('Add(int left)'), ['Add', 'int', 'left'])
@@ -28,4 +28,37 @@ test('the query requires every word of the text', () => {
   assert.strictEqual(lunrQuery(' Introduction '), '+Introduction')
   assert.strictEqual(lunrQuery('  '), '')
   assert.strictEqual(lunrQuery('- ().'), '')
+})
+
+test('runs of CJK letters are split from the other parts of a word', () => {
+  assert.deepStrictEqual(splitCjk('docfxの設定'), ['docfx', 'の設定'])
+  assert.deepStrictEqual(splitCjk('PX-S1UDを使う。'), ['PX-S1UD', 'を使う'])
+  assert.deepStrictEqual(splitCjk('「インストール」'), ['インストール'])
+  assert.deepStrictEqual(splitCjk('검색을'), ['검색을'])
+
+  // Words without CJK letters are left as they are
+  assert.deepStrictEqual(splitCjk('Console.WriteLine'), ['Console.WriteLine'])
+  assert.deepStrictEqual(splitCjk('برنامه'), ['برنامه'])
+})
+
+test('a run of CJK letters is indexed by its pairs of letters and its last letter', () => {
+  assert.deepStrictEqual(bigrams('番組表'), ['番組', '組表', '表'])
+  assert.deepStrictEqual(bigrams('録画'), ['録画', '画'])
+  assert.deepStrictEqual(bigrams('表'), ['表'])
+
+  // Letters outside the Basic Multilingual Plane are single letters
+  assert.deepStrictEqual(bigrams('𠮷野'), ['𠮷野', '野'])
+})
+
+test('the query requires every pair of letters of a CJK word', () => {
+  assert.strictEqual(lunrQuery('番組表'), '+番組 +組表')
+  assert.strictEqual(lunrQuery('録画'), '+録画')
+  assert.strictEqual(lunrQuery('B-CAS カード'), '+B +CAS +カー +ード')
+  assert.strictEqual(lunrQuery('docfxの設定'), '+docfx +の設 +設定')
+
+  // A single letter is searched for by the pairs that start with it
+  assert.strictEqual(lunrQuery('表'), '+表*')
+
+  // Punctuation between CJK letters is dropped
+  assert.strictEqual(lunrQuery('「録画」。'), '+録画')
 })

@@ -8,6 +8,7 @@ import { createRequire } from 'node:module'
 import lunr from 'lunr'
 import stemmer from 'lunr-languages/lunr.stemmer.support'
 import multi from 'lunr-languages/lunr.multi'
+import tinyseg from 'lunr-languages/tinyseg'
 import { createIndex, SearchHit } from './search-index'
 import { loadLanguages } from './search-languages'
 import { lunrQuery } from './search-words'
@@ -179,4 +180,23 @@ test('the words of other languages are indexed when one language is configured',
   assert.deepStrictEqual(refs(index, '+كتاب'), ['ar.html'])
   assert.deepStrictEqual(refs(index, '+docfx'), ['en.html'])
   assert.deepStrictEqual(refs(index, '+شروع'), ['fa.html'])
+})
+
+test('CJK words are split into pairs of letters when Japanese is configured', async() => {
+  multi(lunr)
+  stemmer(lunr)
+  tinyseg(lunr)
+
+  const languages = await loadLanguages(lunr, ['en', 'ja'])
+  assert.deepStrictEqual(languages, ['en', 'ja'])
+
+  const index = createIndex({
+    'ja.html': { href: 'ja.html', title: '番組表', summary: 'これは録画中の番組です', keywords: '' },
+    'en.html': { href: 'en.html', title: 'docfx', summary: 'The installer is running', keywords: '' },
+  }, languages)
+
+  assert.deepStrictEqual(refs(index, lunrQuery('番組')), ['ja.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('録画')), ['ja.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('です')), ['ja.html'])
+  assert.deepStrictEqual(refs(index, lunrQuery('runs')), ['en.html'])
 })
